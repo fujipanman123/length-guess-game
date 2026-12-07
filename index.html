@@ -867,7 +867,6 @@
     const db = firebase.database();
     const storage = firebase.storage();
 
-    // 初期候補（Storage一覧が取得できるとStorage内の画像に置き換わります）
     const FALLBACK_IMAGE_ITEMS = [
       {
         name: "サンプル問題1（右端74%）",
@@ -981,6 +980,10 @@
     const gmGoNextBtn = document.getElementById("gmGoNextBtn");
     const resultBox = document.getElementById("resultBox");
 
+    function isNextSelectionActive() {
+      return currentPhase === "selecting" || isPickingNext;
+    }
+
     function getQuestionBoxHeightPx() {
       const rect = questionBox.getBoundingClientRect();
       return rect.height > 0 ? Math.round(rect.height) : 228;
@@ -1042,6 +1045,7 @@
     }
 
     async function loadStorageImagesList(selectIndex = 0) {
+      setStorageStatus("Firebase Storage の画像一覧を読み込み中...");
       try {
         const folderRef = STORAGE_QUESTIONS_FOLDER
           ? storage.ref(STORAGE_QUESTIONS_FOLDER)
@@ -1070,7 +1074,7 @@
           applySelectedImageItemToForm(storageImageItems[safeIdx], false);
           setStorageStatus(`Storage (${STORAGE_QUESTIONS_FOLDER || "root"}) から ${loaded.length} 件の画像を取得しました。`);
 
-          if (isGM && currentPhase === "selecting") {
+          if (isGM && isNextSelectionActive()) {
             const draftQ = buildQuestionFromForm();
             setupStageForQuestion(draftQ, false);
           }
@@ -1080,6 +1084,10 @@
         rebuildStorageImageSelect(0);
         applySelectedImageItemToForm(storageImageItems[0], false);
         setStorageStatus("Storageフォルダに画像が見つかりませんでした。パス指定も利用できます。");
+        if (isGM && isNextSelectionActive()) {
+          const draftQ = buildQuestionFromForm();
+          setupStageForQuestion(draftQ, false);
+        }
       } catch (err) {
         console.warn("Storage listAll error:", err);
         rebuildStorageImageSelect(0);
@@ -1089,7 +1097,9 @@
     }
 
     gmReloadStorageBtn.addEventListener("click", () => {
-      loadStorageImagesList(selectedImageIndex);
+      const currentIdx = parseInt(gmStorageImageSelect.value, 10);
+      const targetIdx = Number.isFinite(currentIdx) ? currentIdx : selectedImageIndex;
+      loadStorageImagesList(targetIdx);
     });
 
     gmLoadPathBtn.addEventListener("click", async () => {
@@ -1123,7 +1133,7 @@
         gmStoragePathInput.value = "";
         setStorageStatus(`「${rawPath}」を読み込みました。`);
 
-        if (isGM && currentPhase === "selecting") {
+        if (isGM && isNextSelectionActive()) {
           const draftQ = buildQuestionFromForm();
           setupStageForQuestion(draftQ, false);
         }
@@ -1301,7 +1311,7 @@
       gmExposeNumber.value = String(clamped);
       gmExposeValueLabel.textContent = clamped.toFixed(1);
 
-      if (isGM && currentPhase === "selecting") {
+      if (isGM && isNextSelectionActive()) {
         const previewQ = buildQuestionFromForm();
         activeQuestion = previewQ;
         qTitle.textContent = previewQ.title;
@@ -1317,7 +1327,7 @@
     gmExposeNumber.addEventListener("input", () => syncExposeInputs(false));
     gmAnswerPctInput.addEventListener("input", () => syncExposeInputs(false));
     gmQuestionNameInput.addEventListener("input", () => {
-      if (isGM && currentPhase === "selecting") {
+      if (isGM && isNextSelectionActive()) {
         qTitle.textContent = gmQuestionNameInput.value.trim() || "問題";
       }
     });
@@ -1327,7 +1337,7 @@
       selectedImageIndex = idx;
       const item = storageImageItems[idx] || storageImageItems[0];
       applySelectedImageItemToForm(item, false);
-      if (isGM && currentPhase === "selecting") {
+      if (isGM && isNextSelectionActive()) {
         const draftQ = buildQuestionFromForm();
         setupStageForQuestion(draftQ, false);
       }
@@ -1500,9 +1510,10 @@
       });
     });
 
-    gmPickNextBtn.addEventListener("click", () => {
+    gmPickNextBtn.addEventListener("click", async () => {
       if (!isGM) return;
       isPickingNext = true;
+      currentPhase = "selecting";
       const nextIdx = (selectedImageIndex + 1) % storageImageItems.length;
       selectedImageIndex = nextIdx;
       rebuildStorageImageSelect(nextIdx);
@@ -1512,6 +1523,15 @@
       gmPublishQuestionBtn.style.display = "none";
       gmGoNextBtn.style.display = "block";
       gmHintText.textContent = "次の画像・問題名・公開範囲を選び、「⑥ 次の問題に移る」を押してください";
+
+      const draftQ = buildQuestionFromForm();
+      setupStageForQuestion(draftQ, false);
+
+      if (roomRef) {
+        await roomRef.update({
+          phase: "selecting"
+        });
+      }
     });
 
     gmGoNextBtn.addEventListener("click", async () => {
@@ -1621,7 +1641,9 @@
 
         const syncedQ = data.activeQuestion || activeQuestion;
 
-        if (roundChanged || !setupStageForQuestion.initialized) {
+        if (isGM && isNextSelectionActive()) {
+          // 次の問題選択中はローカルで選んだプレビューを維持
+        } else if (roundChanged || !setupStageForQuestion.initialized) {
           setupStageForQuestion.initialized = true;
           setupStageForQuestion(syncedQ, currentPhase === "guessing" || currentPhase === "shared" || currentPhase === "revealed");
         } else {
@@ -1684,14 +1706,21 @@
 
         if (isGM) {
           gmSetupBox.style.display = "block";
-          gmPublishQuestionBtn.style.display = "block";
-          gmGoNextBtn.style.display = "none";
+          if (isPickingNext) {
+            gmPublishQuestionBtn.style.display = "none";
+            gmGoNextBtn.style.display = "block";
+          } else {
+            gmPublishQuestionBtn.style.display = "block";
+            gmGoNextBtn.style.display = "none";
+          }
           gmPublishQuestionBtn.disabled = false;
           gmShareGuessesBtn.disabled = true;
           gmRevealAnswerBtn.disabled = true;
           gmPickNextBtn.disabled = true;
           statusBanner.style.display = "none";
-          gmHintText.textContent = "画像・問題名・公開範囲を決めて「② 出題する」を押してください";
+          gmHintText.textContent = isPickingNext
+            ? "次の画像・問題名・公開範囲を選び、「⑥ 次の問題に移る」を押してください"
+            : "画像・問題名・公開範囲を決めて「② 出題する」を押してください";
         } else {
           statusBanner.style.display = "block";
           statusBanner.className = "status-banner";
