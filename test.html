@@ -1,0 +1,1864 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>長さ予想ゲーム（GM出題・Storage画像選択・縦横比維持）</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: sans-serif;
+      background: #f4f6f9;
+      color: #222;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .card {
+      width: 100%;
+      max-width: 640px;
+      background: #fff;
+      padding: 22px 20px;
+      border-radius: 14px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+      margin-bottom: 14px;
+    }
+
+    .screen-title {
+      font-size: 1.3rem;
+      font-weight: bold;
+      margin: 0 0 6px;
+      text-align: center;
+    }
+
+    .screen-sub {
+      font-size: 0.85rem;
+      color: #666;
+      text-align: center;
+      margin-bottom: 18px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.9rem;
+      font-weight: bold;
+      margin-bottom: 6px;
+      color: #333;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      font-size: 0.98rem;
+      border: 2px solid #dfe6e9;
+      border-radius: 10px;
+      outline: none;
+      background: #fff;
+      transition: border-color 0.2s;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: #0984e3;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      cursor: pointer;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 1.02rem;
+      font-weight: bold;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+
+    button:active:not(:disabled) {
+      opacity: 0.88;
+      transform: scale(0.99);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: #0984e3;
+      color: #fff;
+    }
+
+    .btn-gm-start {
+      background: #00b894;
+      color: #fff;
+    }
+
+    .btn-gm-publish {
+      background: #00b894;
+      color: #fff;
+    }
+
+    .btn-gm-share {
+      background: #6c5ce7;
+      color: #fff;
+    }
+
+    .btn-gm-reveal {
+      background: #e17055;
+      color: #fff;
+    }
+
+    .btn-gm-pick-next {
+      background: #fdcb6e;
+      color: #2d3436;
+    }
+
+    .btn-gm-go-next {
+      background: #0984e3;
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #eef2f7;
+      color: #2d3436;
+      padding: 9px 12px;
+      font-size: 0.88rem;
+      width: auto;
+    }
+
+    .btn-decide {
+      background: #ff4757;
+      color: #fff;
+    }
+
+    .btn-leave {
+      width: auto;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      background: transparent;
+      color: #636e72;
+      border: 1px solid #dfe6e9;
+      border-radius: 8px;
+    }
+
+    /* 待機室 */
+    #waitingRoomScreen {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .room-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 8px;
+    }
+
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .room-badge {
+      background: #e3f2fd;
+      color: #0984e3;
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 0.85rem;
+      font-weight: bold;
+    }
+
+    .role-badge {
+      padding: 5px 12px;
+      border-radius: 16px;
+      font-size: 0.82rem;
+      font-weight: bold;
+    }
+
+    .role-badge.gm {
+      background: #fff3cd;
+      color: #856404;
+      border: 1px solid #ffeeba;
+    }
+
+    .role-badge.player {
+      background: #eef2f7;
+      color: #2d3436;
+    }
+
+    .member-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 14px 0 18px;
+    }
+
+    .member-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #f8f9fa;
+      border: 1px solid #e9ecef;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-weight: bold;
+    }
+
+    .member-tag {
+      font-size: 0.78rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+
+    .member-tag.gm {
+      background: #ffeaa7;
+      color: #6c4a00;
+    }
+
+    .member-tag.player {
+      background: #dfe6e9;
+      color: #2d3436;
+    }
+
+    .wait-notice {
+      background: #f1f8ff;
+      border: 1px solid #c8e1ff;
+      color: #0366d6;
+      padding: 14px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 0.94rem;
+      font-weight: bold;
+      width: 100%;
+    }
+
+    /* ゲーム画面 */
+    #gameScreen {
+      display: none;
+      width: 100%;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .header-bar {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 1.05rem;
+      margin: 0;
+    }
+
+    .total-score {
+      background: #2d3436;
+      color: #ffeaa7;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 0.86rem;
+    }
+
+    .players-status-bar {
+      width: 100%;
+      max-width: 1200px;
+      background: #fff;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
+      font-size: 0.85rem;
+    }
+
+    .players-status-title {
+      font-weight: bold;
+      color: #555;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .player-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .player-chip {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      background: #f1f2f6;
+      color: #57606f;
+    }
+
+    .player-chip.ready {
+      background: #e6fcf5;
+      color: #0ca678;
+      border: 1px solid #63e6be;
+    }
+
+    /* 問題の表示部分（横2倍・縦3倍拡張） */
+    .question-box {
+      background: #fff;
+      min-height: 228px;
+      padding: 36px 32px;
+      border-radius: 14px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      width: 100%;
+      max-width: 1200px;
+      text-align: center;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .question-title {
+      font-size: 1.5rem;
+      font-weight: bold;
+      margin-bottom: 10px;
+    }
+
+    .question-hint {
+      font-size: 1.05rem;
+      color: #666;
+    }
+
+    /* ゲームステージ（横2倍・高さ3倍拡張） */
+    .stage-wrapper {
+      width: 100%;
+      max-width: 1200px;
+      background: #fff;
+      border: 2px solid #ccc;
+      border-radius: 12px;
+      padding: 36px 0 36px;
+      position: relative;
+      overflow: hidden;
+      touch-action: none;
+      cursor: ew-resize;
+    }
+
+    .target-area {
+      position: relative;
+      width: 100%;
+      height: 390px;
+      display: flex;
+      align-items: center;
+    }
+
+    /* 縦横比を維持して表示する対象要素 */
+    .target-object {
+      height: 220px;
+      border-radius: 0 14px 14px 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 16px;
+      color: #fff;
+      font-weight: bold;
+      font-size: 1.2rem;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .target-image {
+      height: 100%;
+      width: auto;
+      max-width: none;
+      display: block;
+      object-fit: contain;
+      pointer-events: none;
+    }
+
+    /* 正解ライン */
+    .answer-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 3px;
+      background: #00b894;
+      display: none;
+      z-index: 6;
+    }
+
+    .answer-badge {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      background: #00b894;
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: bold;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    /* 2層目：左から右へ移動して完全に消える隠し幕 */
+    .curtain {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 30%;
+      width: 70%;
+      background: repeating-linear-gradient(45deg,
+          #2d3436,
+          #2d3436 12px,
+          #3b4346 12px,
+          #3b4346 24px);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+      font-size: 1.5rem;
+      letter-spacing: 0.1em;
+      z-index: 10;
+      transition: transform 1.8s cubic-bezier(0.22, 1, 0.36, 1);
+      box-shadow: -4px 0 12px rgba(0, 0, 0, 0.3);
+    }
+
+    .curtain.open-right {
+      transform: translateX(100%);
+    }
+
+    /* 3層目：自分の予想縦線（初期位置は左20%） */
+    .guess-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: #ff4757;
+      z-index: 20;
+      transform: translateX(-50%);
+      pointer-events: none;
+    }
+
+    .guess-handle {
+      position: absolute;
+      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #ff4757;
+      color: #fff;
+      font-size: 0.75rem;
+      font-weight: bold;
+      padding: 3px 8px;
+      border-radius: 10px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    }
+
+    /* 全員共有時：他プレイヤーの予想縦線 */
+    .shared-guess-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      border-left: 2px dashed #6c5ce7;
+      z-index: 16;
+      transform: translateX(-50%);
+      pointer-events: none;
+      display: none;
+    }
+
+    .shared-guess-tag {
+      position: absolute;
+      top: 28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #6c5ce7;
+      color: #fff;
+      font-size: 0.7rem;
+      font-weight: bold;
+      padding: 2px 7px;
+      border-radius: 8px;
+      white-space: nowrap;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+    }
+
+    .status-banner {
+      width: 100%;
+      max-width: 1200px;
+      margin-top: 12px;
+      background: #fff8e1;
+      border: 1px solid #ffe082;
+      color: #795548;
+      padding: 11px 12px;
+      border-radius: 10px;
+      text-align: center;
+      font-size: 0.9rem;
+      font-weight: bold;
+      display: none;
+    }
+
+    .status-banner.shared {
+      background: #f3f0ff;
+      border-color: #d0bfff;
+      color: #5f3dc4;
+    }
+
+    .controls {
+      margin-top: 12px;
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gm-panel {
+      width: 100%;
+      max-width: 640px;
+      background: #fffdf5;
+      border: 2px solid #ffd43b;
+      border-radius: 12px;
+      padding: 16px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .gm-panel-title {
+      font-size: 0.95rem;
+      font-weight: bold;
+      color: #856404;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .gm-section-box {
+      background: #fff;
+      border: 1px solid #e9ecef;
+      border-radius: 10px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .gm-section-label {
+      font-size: 0.85rem;
+      font-weight: bold;
+      color: #333;
+      margin-bottom: 6px;
+      display: block;
+    }
+
+    .row-flex {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .expose-row {
+      display: grid;
+      grid-template-columns: 1fr 90px;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .storage-status {
+      font-size: 0.78rem;
+      color: #495057;
+      margin-top: 6px;
+      min-height: 1.1em;
+    }
+
+    .storage-status.error {
+      color: #d63031;
+      font-weight: bold;
+    }
+
+    .gm-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .result-box {
+      width: 100%;
+      padding: 16px;
+      border-radius: 12px;
+      text-align: center;
+      font-weight: bold;
+      font-size: 1rem;
+      display: none;
+      background: #ffffff;
+      border: 2px solid #0984e3;
+      color: #2d3436;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    .point-highlight {
+      font-size: 1.35rem;
+      color: #e17055;
+      margin: 4px 0;
+    }
+
+    .ranking-list {
+      margin-top: 12px;
+      text-align: left;
+      border-top: 1px solid #eee;
+      padding-top: 10px;
+    }
+
+    .ranking-title {
+      font-size: 0.9rem;
+      color: #0984e3;
+      margin-bottom: 8px;
+      text-align: center;
+    }
+
+    .ranking-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #f8f9fa;
+      margin-bottom: 6px;
+      font-size: 0.88rem;
+    }
+
+    .ranking-row.me {
+      background: #fff0f1;
+      border: 1px solid #ffccd2;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- 1. 入室画面 -->
+    <div id="entryScreen" class="card">
+      <h2 class="screen-title">長さ予想ゲーム（GM出題・マルチプレイ）</h2>
+      <p class="screen-sub">合言葉と名前を入力して待機室へ進みましょう。最初に建てた人がGMになります。</p>
+
+      <div class="form-group">
+        <label for="playerNameInput">プレイヤーネーム</label>
+        <input type="text" id="playerNameInput" maxlength="12" placeholder="例：たろう" />
+      </div>
+
+      <div class="form-group">
+        <label for="roomIdInput">合言葉（ルームID）</label>
+        <input type="text" id="roomIdInput" maxlength="20" placeholder="例：party2026" />
+      </div>
+
+      <button id="enterWaitingBtn" class="btn-primary">待機室に入る</button>
+    </div>
+
+    <!-- 2. 待機室画面 -->
+    <div id="waitingRoomScreen">
+      <div class="card">
+        <div class="room-header">
+          <div class="badge-row">
+            <span class="room-badge" id="waitingRoomBadge">合言葉: -</span>
+            <span class="role-badge player" id="waitingRoleBadge">プレイヤー</span>
+          </div>
+          <button id="leaveFromWaitingBtn" class="btn-leave">退室</button>
+        </div>
+
+        <h2 class="screen-title">待機室</h2>
+        <p class="screen-sub" id="waitingSubtitle">メンバーが集まるのを待っています...</p>
+
+        <div class="member-list" id="waitingMemberList"></div>
+
+        <!-- GMのみ表示：ゲームスタートボタン -->
+        <div id="gmLobbyControls" style="display: none;">
+          <button id="gmStartGameBtn" class="btn-gm-start">ゲームスタート</button>
+        </div>
+
+        <!-- プレイヤーのみ表示：GM待ち案内 -->
+        <div id="playerLobbyNotice" class="wait-notice" style="display: none;">
+          GMがゲームをスタートするのを待っています...
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. ゲーム画面 -->
+    <div id="gameScreen">
+      <div class="header-bar">
+        <h1>長さ予想ゲーム</h1>
+        <div class="badge-row">
+          <span class="room-badge" id="gameRoomBadge">合言葉: -</span>
+          <span class="role-badge player" id="gameRoleBadge">プレイヤー</span>
+        </div>
+        <div class="total-score">合計: <span id="totalScore">0</span> pt</div>
+        <button id="leaveFromGameBtn" class="btn-leave">退室</button>
+      </div>
+
+      <div class="players-status-bar">
+        <div class="players-status-title">
+          <span>予想の決定状況（<span id="readyCountText">0/0</span> 決定済み）</span>
+          <span id="phaseLabel" style="color: #0984e3;">準備中</span>
+        </div>
+        <div class="player-chips" id="playerChips"></div>
+      </div>
+
+      <div class="question-box">
+        <div class="question-title" id="qTitle">お題準備中...</div>
+        <div class="question-hint" id="qHint">GMが問題を設定しています...</div>
+      </div>
+
+      <!-- メインステージ -->
+      <div class="stage-wrapper" id="stage">
+        <div class="target-area">
+          <div class="target-object" id="targetObj">
+            <img id="targetImg" class="target-image" alt="出題画像" style="display: none;" />
+            <span id="targetTextLabel"></span>
+          </div>
+          <div class="answer-line" id="answerLine">
+            <div class="answer-badge" id="answerBadge">正解の位置</div>
+          </div>
+          <div id="sharedLinesContainer"></div>
+        </div>
+
+        <div class="curtain" id="curtain">？？？</div>
+
+        <div class="guess-line" id="guessLine" style="left: 20%; display: none;">
+          <div class="guess-handle" id="guessLabel">あなた (20.0%)</div>
+        </div>
+      </div>
+
+      <div class="status-banner" id="statusBanner"></div>
+
+      <!-- 全プレイヤー操作 -->
+      <div class="controls">
+        <button id="decideBtn" class="btn-decide" style="display: none;">ここに決定！</button>
+      </div>
+
+      <!-- GM専用コントロールパネル -->
+      <div class="gm-panel" id="gmGamePanel">
+        <div class="gm-panel-title">
+          <span>👑 GMコントロール</span>
+          <span id="gmHintText" style="font-size: 0.78rem; font-weight: normal;">画像を選んで問題を設定してください</span>
+        </div>
+
+        <!-- ① GM専用：画像選択（＝実質的な問題選択）＆問題名・公開範囲設定 -->
+        <div class="gm-section-box" id="gmSetupBox">
+          <label class="gm-section-label" for="gmStorageImageSelect">① Firebase Storage の画像を選ぶ（＝問題選択）</label>
+          <div class="row-flex">
+            <select id="gmStorageImageSelect" style="flex: 1;"></select>
+            <button id="gmReloadStorageBtn" class="btn-secondary" type="button">再読込</button>
+          </div>
+
+          <div style="margin-top: 8px;">
+            <label for="gmStoragePathInput" style="font-size: 0.78rem; color: #555; margin-bottom: 4px;">
+              または Storage 内のファイルパスを指定（例: questions/sample.png）
+            </label>
+            <div class="row-flex">
+              <input type="text" id="gmStoragePathInput" placeholder="例: questions/unagi.png" style="flex: 1;" />
+              <button id="gmLoadPathBtn" class="btn-secondary" type="button">反映</button>
+            </div>
+          </div>
+          <div class="storage-status" id="gmStorageStatus"></div>
+
+          <div style="margin-top: 12px;">
+            <label class="gm-section-label" for="gmQuestionNameInput">問題の名前（GMが自由に記入）</label>
+            <input type="text" id="gmQuestionNameInput" maxlength="60" placeholder="例：超巨大ウナギの右端はどこ？" />
+          </div>
+
+          <label class="gm-section-label" for="gmExposeRange" style="margin-top: 12px;">
+            どこまで隠さず見せるか（左から <span id="gmExposeValueLabel">30.0</span>% まで公開）
+          </label>
+          <div class="expose-row">
+            <input type="range" id="gmExposeRange" min="0" max="90" step="0.5" value="30" />
+            <input type="number" id="gmExposeNumber" min="0" max="90" step="0.5" value="30" />
+          </div>
+
+          <div style="margin-top: 10px;">
+            <label class="gm-section-label" for="gmAnswerPctInput">正解の位置（%）</label>
+            <input type="number" id="gmAnswerPctInput" min="2" max="98" step="0.5" value="74" />
+          </div>
+        </div>
+
+        <!-- ②〜⑥ GM進行ボタン -->
+        <div class="gm-actions">
+          <button id="gmPublishQuestionBtn" class="btn-gm-publish">② 出題する</button>
+          <button id="gmShareGuessesBtn" class="btn-gm-share" disabled>③ 全員の予想を共有</button>
+          <button id="gmRevealAnswerBtn" class="btn-gm-reveal" disabled>④ 答えを表示</button>
+          <button id="gmPickNextBtn" class="btn-gm-pick-next" disabled>⑤ 次の問題を選ぶ</button>
+          <button id="gmGoNextBtn" class="btn-gm-go-next" style="display: none;">⑥ 次の問題に移る</button>
+        </div>
+      </div>
+
+      <!-- 答え合わせ・ランキング表示 -->
+      <div class="controls">
+        <div class="result-box" id="resultBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase SDK (Compat版 + Storage) -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-storage-compat.js"></script>
+
+  <script>
+    // ★ ここにFirebaseコンソールからコピーした設定コードを貼り付けてください
+    // ※ databaseURL と storageBucket が含まれていることを必ず確認してください
+    const firebaseConfig = {
+      apiKey: "AIzaSyBa5aZWEzXSavVP8R4YeQC2P5skwkjQro4",
+      authDomain: "tank-length-chicken-race.firebaseapp.com",
+      databaseURL: "https://tank-length-chicken-race-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "tank-length-chicken-race",
+      storageBucket: "tank-length-chicken-race.firebasestorage.app",
+      messagingSenderId: "650340943410",
+      appId: "1:650340943410:web:23199e174cc724c49a5e2b",
+      measurementId: "G-HFETV9JL38"
+    };
+
+    // ★ Firebase Storage 側で自分が画像を配置するフォルダ名（ルート直下なら ""）
+    const STORAGE_QUESTIONS_FOLDER = "questions";
+
+    // ★ 予想縦線の初期位置（左から20%で固定）
+    const DEFAULT_GUESS_RATIO = 0.20;
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+    const storage = firebase.storage();
+
+    // 初期候補（Storage一覧が取得できるとStorage内の画像に置き換わります）
+    const FALLBACK_IMAGE_ITEMS = [
+      {
+        name: "サンプル問題1（右端74%）",
+        fullPath: "",
+        imageUrl: "",
+        defaultTitle: "【第1問】巨大ウナギの右端はどこ？",
+        color: "linear-gradient(90deg, #2c3e50, #4ca1af)",
+        exposeRatio: 0.30,
+        correctRatio: 0.74
+      },
+      {
+        name: "サンプル問題2（右端62%）",
+        fullPath: "",
+        imageUrl: "",
+        defaultTitle: "【第2問】フランスパンの右端はどこ？",
+        color: "linear-gradient(90deg, #d35400, #f39c12)",
+        exposeRatio: 0.25,
+        correctRatio: 0.62
+      }
+    ];
+
+    const playerId = "p_" + Math.random().toString(36).slice(2, 10);
+    let playerName = "";
+    let roomId = "";
+    let roomRef = null;
+
+    let currentGmId = null;
+    let isGM = false;
+    let currentPhase = "waiting_room";
+
+    let storageImageItems = [...FALLBACK_IMAGE_ITEMS];
+    let selectedImageIndex = 0;
+    let isPickingNext = false;
+
+    let activeQuestion = {
+      title: FALLBACK_IMAGE_ITEMS[0].defaultTitle,
+      hint: "見えている部分から位置を予想しよう！",
+      imageUrl: "",
+      color: FALLBACK_IMAGE_ITEMS[0].color,
+      exposeRatio: 0.30,
+      correctRatio: 0.74
+    };
+
+    let totalScore = 0;
+    let lastAwardedRoundKey = "";
+    let guessRatio = DEFAULT_GUESS_RATIO;
+    let isLocked = false;
+    let isDragging = false;
+    let hasOpenedCurtainForRound = false;
+    let latestRoomData = null;
+
+    const entryScreen = document.getElementById("entryScreen");
+    const waitingRoomScreen = document.getElementById("waitingRoomScreen");
+    const gameScreen = document.getElementById("gameScreen");
+
+    const playerNameInput = document.getElementById("playerNameInput");
+    const roomIdInput = document.getElementById("roomIdInput");
+    const enterWaitingBtn = document.getElementById("enterWaitingBtn");
+
+    const waitingRoomBadge = document.getElementById("waitingRoomBadge");
+    const waitingRoleBadge = document.getElementById("waitingRoleBadge");
+    const waitingSubtitle = document.getElementById("waitingSubtitle");
+    const waitingMemberList = document.getElementById("waitingMemberList");
+    const gmLobbyControls = document.getElementById("gmLobbyControls");
+    const playerLobbyNotice = document.getElementById("playerLobbyNotice");
+    const gmStartGameBtn = document.getElementById("gmStartGameBtn");
+    const leaveFromWaitingBtn = document.getElementById("leaveFromWaitingBtn");
+
+    const gameRoomBadge = document.getElementById("gameRoomBadge");
+    const gameRoleBadge = document.getElementById("gameRoleBadge");
+    const leaveFromGameBtn = document.getElementById("leaveFromGameBtn");
+    const totalScoreEl = document.getElementById("totalScore");
+    const readyCountText = document.getElementById("readyCountText");
+    const phaseLabel = document.getElementById("phaseLabel");
+    const playerChips = document.getElementById("playerChips");
+
+    const qTitle = document.getElementById("qTitle");
+    const qHint = document.getElementById("qHint");
+    const stage = document.getElementById("stage");
+    const targetObj = document.getElementById("targetObj");
+    const targetImg = document.getElementById("targetImg");
+    const targetTextLabel = document.getElementById("targetTextLabel");
+    const answerLine = document.getElementById("answerLine");
+    const answerBadge = document.getElementById("answerBadge");
+    const sharedLinesContainer = document.getElementById("sharedLinesContainer");
+    const curtain = document.getElementById("curtain");
+    const guessLine = document.getElementById("guessLine");
+    const guessLabel = document.getElementById("guessLabel");
+    const statusBanner = document.getElementById("statusBanner");
+    const decideBtn = document.getElementById("decideBtn");
+
+    const gmGamePanel = document.getElementById("gmGamePanel");
+    const gmHintText = document.getElementById("gmHintText");
+    const gmSetupBox = document.getElementById("gmSetupBox");
+    const gmStorageImageSelect = document.getElementById("gmStorageImageSelect");
+    const gmReloadStorageBtn = document.getElementById("gmReloadStorageBtn");
+    const gmStoragePathInput = document.getElementById("gmStoragePathInput");
+    const gmLoadPathBtn = document.getElementById("gmLoadPathBtn");
+    const gmStorageStatus = document.getElementById("gmStorageStatus");
+    const gmQuestionNameInput = document.getElementById("gmQuestionNameInput");
+    const gmExposeRange = document.getElementById("gmExposeRange");
+    const gmExposeNumber = document.getElementById("gmExposeNumber");
+    const gmExposeValueLabel = document.getElementById("gmExposeValueLabel");
+    const gmAnswerPctInput = document.getElementById("gmAnswerPctInput");
+
+    const gmPublishQuestionBtn = document.getElementById("gmPublishQuestionBtn");
+    const gmShareGuessesBtn = document.getElementById("gmShareGuessesBtn");
+    const gmRevealAnswerBtn = document.getElementById("gmRevealAnswerBtn");
+    const gmPickNextBtn = document.getElementById("gmPickNextBtn");
+    const gmGoNextBtn = document.getElementById("gmGoNextBtn");
+    const resultBox = document.getElementById("resultBox");
+
+    function setStorageStatus(message, isError = false) {
+      gmStorageStatus.textContent = message;
+      gmStorageStatus.className = isError ? "storage-status error" : "storage-status";
+    }
+
+    function sanitizeRoomId(raw) {
+      return raw.trim().replace(/[.#$[\]/]/g, "_");
+    }
+
+    function calculateScore(correct, guess) {
+      const distancePct = Math.abs(correct - guess) * 100;
+      const rawScore = Math.round(1000 - distancePct * 40);
+      return Math.max(0, rawScore);
+    }
+
+    function measureImageRightRatio() {
+      const stageRect = stage.getBoundingClientRect();
+      const imgRect = targetImg.getBoundingClientRect();
+      if (!stageRect.width || !imgRect.width) return null;
+      const ratio = (imgRect.right - stageRect.left) / stageRect.width;
+      return Math.max(0.02, Math.min(0.98, ratio));
+    }
+
+    function rebuildStorageImageSelect(selectedIdx) {
+      gmStorageImageSelect.innerHTML = "";
+      storageImageItems.forEach((item, idx) => {
+        const opt = document.createElement("option");
+        opt.value = String(idx);
+        opt.textContent = item.fullPath ? `${item.name} (${item.fullPath})` : item.name;
+        if (idx === selectedIdx) opt.selected = true;
+        gmStorageImageSelect.appendChild(opt);
+      });
+    }
+
+    function applySelectedImageItemToForm(item, keepCustomTitle = false) {
+      if (!item) return;
+      const exposePct = ((typeof item.exposeRatio === "number" ? item.exposeRatio : 0.30) * 100);
+      const ansPct = ((typeof item.correctRatio === "number" ? item.correctRatio : 0.74) * 100);
+
+      if (!keepCustomTitle || !gmQuestionNameInput.value.trim()) {
+        gmQuestionNameInput.value = item.defaultTitle || item.name || "";
+      }
+      gmExposeRange.value = String(exposePct);
+      gmExposeNumber.value = String(exposePct);
+      gmExposeValueLabel.textContent = exposePct.toFixed(1);
+      gmAnswerPctInput.value = String(ansPct.toFixed(1));
+    }
+
+    async function loadStorageImagesList(selectIndex = 0) {
+      try {
+        const folderRef = STORAGE_QUESTIONS_FOLDER
+          ? storage.ref(STORAGE_QUESTIONS_FOLDER)
+          : storage.ref();
+        const res = await folderRef.listAll();
+
+        if (res.items && res.items.length > 0) {
+          const loaded = [];
+          for (const itemRef of res.items) {
+            const url = await itemRef.getDownloadURL();
+            const baseName = itemRef.name.replace(/\.[^/.]+$/, "");
+            loaded.push({
+              name: itemRef.name,
+              fullPath: itemRef.fullPath,
+              imageUrl: url,
+              defaultTitle: baseName,
+              color: "#2d3436",
+              exposeRatio: 0.30,
+              correctRatio: 0.70
+            });
+          }
+          storageImageItems = loaded;
+          const safeIdx = Math.max(0, Math.min(storageImageItems.length - 1, selectIndex));
+          selectedImageIndex = safeIdx;
+          rebuildStorageImageSelect(safeIdx);
+          applySelectedImageItemToForm(storageImageItems[safeIdx], false);
+          setStorageStatus(`Storage (${STORAGE_QUESTIONS_FOLDER || "root"}) から ${loaded.length} 件の画像を取得しました。`);
+
+          if (isGM && currentPhase === "selecting") {
+            const draftQ = buildQuestionFromForm();
+            setupStageForQuestion(draftQ, false);
+          }
+          return;
+        }
+
+        rebuildStorageImageSelect(0);
+        applySelectedImageItemToForm(storageImageItems[0], false);
+        setStorageStatus("Storageフォルダに画像が見つかりませんでした。パス指定も利用できます。");
+      } catch (err) {
+        console.warn("Storage listAll error:", err);
+        rebuildStorageImageSelect(0);
+        applySelectedImageItemToForm(storageImageItems[0], false);
+        setStorageStatus("一覧取得できない場合は、下の「Storageファイルパス」から直接指定できます。", true);
+      }
+    }
+
+    gmReloadStorageBtn.addEventListener("click", () => {
+      loadStorageImagesList(selectedImageIndex);
+    });
+
+    gmLoadPathBtn.addEventListener("click", async () => {
+      const rawPath = gmStoragePathInput.value.trim().replace(/^\/+/, "");
+      if (!rawPath) {
+        setStorageStatus("Storage内のファイルパスを入力してください。", true);
+        return;
+      }
+      setStorageStatus("Storageから画像URLを取得中...");
+      try {
+        const ref = storage.ref(rawPath);
+        const url = await ref.getDownloadURL();
+        const fileName = rawPath.split("/").pop() || rawPath;
+        const baseName = fileName.replace(/\.[^/.]+$/, "");
+
+        const newItem = {
+          name: fileName,
+          fullPath: rawPath,
+          imageUrl: url,
+          defaultTitle: baseName,
+          color: "#2d3436",
+          exposeRatio: (parseFloat(gmExposeNumber.value) || 30) / 100,
+          correctRatio: 0.70
+        };
+
+        storageImageItems.push(newItem);
+        const newIdx = storageImageItems.length - 1;
+        selectedImageIndex = newIdx;
+        rebuildStorageImageSelect(newIdx);
+        applySelectedImageItemToForm(newItem, false);
+        gmStoragePathInput.value = "";
+        setStorageStatus(`「${rawPath}」を読み込みました。`);
+
+        if (isGM && currentPhase === "selecting") {
+          const draftQ = buildQuestionFromForm();
+          setupStageForQuestion(draftQ, false);
+        }
+      } catch (err) {
+        console.error(err);
+        setStorageStatus("指定パスの画像が見つからないか、読み込めませんでした。", true);
+      }
+    });
+
+    function buildQuestionFromForm() {
+      const idx = parseInt(gmStorageImageSelect.value, 10) || 0;
+      const item = storageImageItems[idx] || storageImageItems[0];
+
+      const exposePct = parseFloat(gmExposeNumber.value);
+      const safeExposeRatio = Number.isFinite(exposePct) ? Math.max(0, Math.min(0.90, exposePct / 100)) : 0.30;
+
+      const ansPct = parseFloat(gmAnswerPctInput.value);
+      let safeCorrectRatio = Number.isFinite(ansPct) ? Math.max(0.02, Math.min(0.98, ansPct / 100)) : item.correctRatio;
+
+      if (item.imageUrl) {
+        const measuredRight = measureImageRightRatio();
+        if (typeof measuredRight === "number" && !Number.isFinite(ansPct)) {
+          safeCorrectRatio = measuredRight;
+        }
+      }
+
+      const typedTitle = gmQuestionNameInput.value.trim();
+      const finalTitle = typedTitle || item.defaultTitle || item.name || "問題";
+
+      return {
+        title: finalTitle,
+        hint: "見えている部分から正解の位置を予想しよう！",
+        label: item.name || "",
+        color: item.color || "#2d3436",
+        imageUrl: item.imageUrl || "",
+        exposeRatio: safeExposeRatio,
+        correctRatio: safeCorrectRatio
+      };
+    }
+
+    function renderTargetVisual(q, onImageReady) {
+      answerBadge.textContent = "正解の位置";
+      if (q.imageUrl) {
+        targetObj.style.width = "auto";
+        targetObj.style.background = "transparent";
+        targetObj.style.boxShadow = "none";
+        targetObj.style.paddingRight = "0";
+        targetTextLabel.textContent = "";
+        targetImg.style.display = "block";
+
+        const handleLoaded = () => {
+          requestAnimationFrame(() => {
+            const rightRatio = measureImageRightRatio();
+            if (typeof rightRatio === "number") {
+              q.correctRatio = rightRatio;
+              if (isGM) {
+                gmAnswerPctInput.value = (rightRatio * 100).toFixed(1);
+              }
+            }
+            if (typeof onImageReady === "function") {
+              onImageReady(q);
+            }
+          });
+        };
+
+        targetImg.onload = handleLoaded;
+        targetImg.src = q.imageUrl;
+        if (targetImg.complete && targetImg.naturalWidth > 0) {
+          handleLoaded();
+        }
+      } else {
+        targetObj.style.width = (q.correctRatio * 100) + "%";
+        targetObj.style.background = q.color || "#2d3436";
+        targetObj.style.boxShadow = "0 4px 10px rgba(0, 0, 0, 0.15)";
+        targetObj.style.paddingRight = "16px";
+        targetImg.style.display = "none";
+        targetImg.removeAttribute("src");
+        targetImg.onload = null;
+        targetTextLabel.textContent = q.label || "";
+        if (typeof onImageReady === "function") {
+          onImageReady(q);
+        }
+      }
+    }
+
+    function setCurtainExposeRatio(exposeRatio, animate) {
+      const clamped = Math.max(0, Math.min(0.95, exposeRatio));
+      const leftPct = clamped * 100;
+      const widthPct = Math.max(0, 100 - leftPct);
+
+      if (!animate) {
+        curtain.style.transition = "none";
+        curtain.classList.remove("open-right");
+        curtain.style.left = leftPct + "%";
+        curtain.style.width = widthPct + "%";
+        void curtain.offsetWidth;
+        curtain.style.transition = "transform 1.8s cubic-bezier(0.22, 1, 0.36, 1)";
+      } else {
+        curtain.style.left = leftPct + "%";
+        curtain.style.width = widthPct + "%";
+      }
+    }
+
+    function setupStageForQuestion(q, showGuessLineForPlayer) {
+      activeQuestion = { ...q };
+      isLocked = false;
+      hasOpenedCurtainForRound = false;
+      guessRatio = DEFAULT_GUESS_RATIO;
+
+      qTitle.textContent = q.title;
+      qHint.textContent = q.hint;
+
+      setCurtainExposeRatio(q.exposeRatio || 0.30, false);
+      renderTargetVisual(activeQuestion, (updatedQ) => {
+        activeQuestion = updatedQ;
+      });
+
+      answerLine.style.display = "none";
+      sharedLinesContainer.innerHTML = "";
+      resultBox.style.display = "none";
+      statusBanner.style.display = "none";
+
+      guessLine.style.display = showGuessLineForPlayer ? "block" : "none";
+      updateGuessLine();
+    }
+
+    function updateGuessLine() {
+      const pct = (guessRatio * 100).toFixed(1);
+      guessLine.style.left = pct + "%";
+      guessLabel.textContent = `${playerName || "あなた"} (${pct}%)`;
+    }
+
+    function updatePositionFromEvent(clientX) {
+      if (isLocked || currentPhase !== "guessing") return;
+      const rect = stage.getBoundingClientRect();
+      let ratio = (clientX - rect.left) / rect.width;
+      ratio = Math.max(0.02, Math.min(0.98, ratio));
+      guessRatio = ratio;
+      updateGuessLine();
+    }
+
+    stage.addEventListener("pointerdown", (e) => {
+      if (isLocked || currentPhase !== "guessing") return;
+      isDragging = true;
+      stage.setPointerCapture(e.pointerId);
+      updatePositionFromEvent(e.clientX);
+    });
+
+    stage.addEventListener("pointermove", (e) => {
+      if (!isDragging || isLocked || currentPhase !== "guessing") return;
+      updatePositionFromEvent(e.clientX);
+    });
+
+    stage.addEventListener("pointerup", () => {
+      isDragging = false;
+    });
+
+    function syncExposeInputs(fromRange) {
+      const raw = parseFloat(fromRange ? gmExposeRange.value : gmExposeNumber.value);
+      const clamped = Number.isFinite(raw) ? Math.max(0, Math.min(90, raw)) : 30;
+      gmExposeRange.value = String(clamped);
+      gmExposeNumber.value = String(clamped);
+      gmExposeValueLabel.textContent = clamped.toFixed(1);
+
+      if (isGM && currentPhase === "selecting") {
+        const previewQ = buildQuestionFromForm();
+        activeQuestion = previewQ;
+        qTitle.textContent = previewQ.title;
+        qHint.textContent = `プレビュー：左から ${clamped.toFixed(1)}% まで公開中`;
+        setCurtainExposeRatio(clamped / 100, false);
+        renderTargetVisual(previewQ, (updatedQ) => {
+          activeQuestion = updatedQ;
+        });
+      }
+    }
+
+    gmExposeRange.addEventListener("input", () => syncExposeInputs(true));
+    gmExposeNumber.addEventListener("input", () => syncExposeInputs(false));
+    gmAnswerPctInput.addEventListener("input", () => syncExposeInputs(false));
+    gmQuestionNameInput.addEventListener("input", () => {
+      if (isGM && currentPhase === "selecting") {
+        qTitle.textContent = gmQuestionNameInput.value.trim() || "問題";
+      }
+    });
+
+    gmStorageImageSelect.addEventListener("change", () => {
+      const idx = parseInt(gmStorageImageSelect.value, 10) || 0;
+      selectedImageIndex = idx;
+      const item = storageImageItems[idx] || storageImageItems[0];
+      applySelectedImageItemToForm(item, false);
+      if (isGM && currentPhase === "selecting") {
+        const draftQ = buildQuestionFromForm();
+        setupStageForQuestion(draftQ, false);
+      }
+    });
+
+    enterWaitingBtn.addEventListener("click", async () => {
+      const nameVal = playerNameInput.value.trim();
+      const roomVal = sanitizeRoomId(roomIdInput.value);
+
+      if (!nameVal) {
+        alert("プレイヤーネームを入力してください。");
+        return;
+      }
+      if (!roomVal) {
+        alert("合言葉（ルームID）を入力してください。");
+        return;
+      }
+
+      playerName = nameVal;
+      roomId = roomVal;
+      totalScore = 0;
+      lastAwardedRoundKey = "";
+      totalScoreEl.textContent = "0";
+
+      roomRef = db.ref(`rooms/${roomId}`);
+      const snap = await roomRef.once("value");
+      const existing = snap.val();
+
+      let assignedGmId = playerId;
+      let initialPhase = "waiting_room";
+
+      if (existing && existing.players && Object.keys(existing.players).length > 0) {
+        assignedGmId = existing.gmId || Object.keys(existing.players)[0];
+        initialPhase = existing.phase || "waiting_room";
+        if (existing.activeQuestion) {
+          activeQuestion = existing.activeQuestion;
+        }
+      } else {
+        await roomRef.set({
+          gmId: playerId,
+          phase: "waiting_room",
+          roundSeq: 1,
+          activeQuestion: activeQuestion,
+          players: {}
+        });
+      }
+
+      const myPlayerRef = roomRef.child(`players/${playerId}`);
+      await myPlayerRef.set({
+        name: playerName,
+        ready: false,
+        guessRatio: DEFAULT_GUESS_RATIO,
+        totalScore: 0,
+        joinedAt: Date.now()
+      });
+      myPlayerRef.onDisconnect().remove();
+
+      waitingRoomBadge.textContent = `合言葉: ${roomId}`;
+      gameRoomBadge.textContent = `合言葉: ${roomId}`;
+
+      currentGmId = assignedGmId;
+      isGM = (currentGmId === playerId);
+      currentPhase = initialPhase;
+
+      rebuildStorageImageSelect(0);
+      applySelectedImageItemToForm(storageImageItems[0], false);
+      updateRoleBadges();
+
+      if (isGM) {
+        loadStorageImagesList(0);
+      }
+
+      entryScreen.style.display = "none";
+      if (currentPhase === "waiting_room") {
+        waitingRoomScreen.style.display = "flex";
+        gameScreen.style.display = "none";
+      } else {
+        waitingRoomScreen.style.display = "none";
+        gameScreen.style.display = "flex";
+        setupStageForQuestion(activeQuestion, currentPhase === "guessing" || currentPhase === "shared" || currentPhase === "revealed");
+      }
+
+      listenToRoom();
+    });
+
+    async function leaveRoom() {
+      if (roomRef) {
+        await roomRef.child(`players/${playerId}`).remove();
+        roomRef.off();
+      }
+      roomRef = null;
+      isGM = false;
+      currentGmId = null;
+      waitingRoomScreen.style.display = "none";
+      gameScreen.style.display = "none";
+      entryScreen.style.display = "block";
+    }
+
+    leaveFromWaitingBtn.addEventListener("click", leaveRoom);
+    leaveFromGameBtn.addEventListener("click", leaveRoom);
+
+    gmStartGameBtn.addEventListener("click", async () => {
+      if (!isGM || !roomRef) return;
+      isPickingNext = false;
+      selectedImageIndex = 0;
+      rebuildStorageImageSelect(0);
+      applySelectedImageItemToForm(storageImageItems[0], false);
+
+      const playersSnap = await roomRef.child("players").once("value");
+      const playersObj = playersSnap.val() || {};
+      const updates = {
+        phase: "selecting"
+      };
+      Object.keys(playersObj).forEach((pid) => {
+        updates[`players/${pid}/ready`] = false;
+        updates[`players/${pid}/guessRatio`] = DEFAULT_GUESS_RATIO;
+        updates[`players/${pid}/totalScore`] = 0;
+      });
+      await roomRef.update(updates);
+    });
+
+    gmPublishQuestionBtn.addEventListener("click", async () => {
+      if (!isGM || !roomRef) return;
+      const chosenQ = buildQuestionFromForm();
+
+      const currentSeq = (latestRoomData && typeof latestRoomData.roundSeq === "number")
+        ? latestRoomData.roundSeq
+        : 1;
+
+      const playersSnap = await roomRef.child("players").once("value");
+      const playersObj = playersSnap.val() || {};
+
+      const updates = {
+        phase: "guessing",
+        roundSeq: currentSeq + 1,
+        activeQuestion: chosenQ
+      };
+
+      Object.keys(playersObj).forEach((pid) => {
+        updates[`players/${pid}/ready`] = false;
+        updates[`players/${pid}/guessRatio`] = DEFAULT_GUESS_RATIO;
+      });
+
+      await roomRef.update(updates);
+    });
+
+    decideBtn.addEventListener("click", async () => {
+      if (isLocked || currentPhase !== "guessing" || !roomRef) return;
+      isLocked = true;
+      decideBtn.disabled = true;
+      decideBtn.textContent = "予想を決定しました";
+
+      await roomRef.child(`players/${playerId}`).update({
+        ready: true,
+        guessRatio: guessRatio
+      });
+    });
+
+    gmShareGuessesBtn.addEventListener("click", async () => {
+      if (!isGM || !roomRef) return;
+      await roomRef.update({
+        phase: "shared"
+      });
+    });
+
+    gmRevealAnswerBtn.addEventListener("click", async () => {
+      if (!isGM || !roomRef) return;
+      await roomRef.update({
+        phase: "revealed"
+      });
+    });
+
+    gmPickNextBtn.addEventListener("click", () => {
+      if (!isGM) return;
+      isPickingNext = true;
+      const nextIdx = (selectedImageIndex + 1) % storageImageItems.length;
+      selectedImageIndex = nextIdx;
+      rebuildStorageImageSelect(nextIdx);
+      applySelectedImageItemToForm(storageImageItems[nextIdx], false);
+
+      gmSetupBox.style.display = "block";
+      gmPublishQuestionBtn.style.display = "none";
+      gmGoNextBtn.style.display = "block";
+      gmHintText.textContent = "次の画像・問題名・公開範囲を選び、「⑥ 次の問題に移る」を押してください";
+    });
+
+    gmGoNextBtn.addEventListener("click", async () => {
+      if (!isGM || !roomRef) return;
+      const idx = parseInt(gmStorageImageSelect.value, 10) || 0;
+      const isCycleReset = idx === 0 && isPickingNext;
+      if (isCycleReset) {
+        totalScore = 0;
+        totalScoreEl.textContent = "0";
+      }
+
+      selectedImageIndex = idx;
+      isPickingNext = false;
+      const nextQ = buildQuestionFromForm();
+
+      const currentSeq = (latestRoomData && typeof latestRoomData.roundSeq === "number")
+        ? latestRoomData.roundSeq
+        : 1;
+
+      const playersSnap = await roomRef.child("players").once("value");
+      const playersObj = playersSnap.val() || {};
+
+      const updates = {
+        phase: "guessing",
+        roundSeq: currentSeq + 1,
+        activeQuestion: nextQ
+      };
+
+      Object.keys(playersObj).forEach((pid) => {
+        updates[`players/${pid}/ready`] = false;
+        updates[`players/${pid}/guessRatio`] = DEFAULT_GUESS_RATIO;
+        if (isCycleReset) {
+          updates[`players/${pid}/totalScore`] = 0;
+        }
+      });
+
+      gmGoNextBtn.style.display = "none";
+      gmPublishQuestionBtn.style.display = "block";
+      await roomRef.update(updates);
+    });
+
+    function updateRoleBadges() {
+      const text = isGM ? "👑 GM" : "🎮 プレイヤー";
+      const cls = isGM ? "role-badge gm" : "role-badge player";
+      waitingRoleBadge.textContent = text;
+      waitingRoleBadge.className = cls;
+      gameRoleBadge.textContent = text;
+      gameRoleBadge.className = cls;
+
+      gmLobbyControls.style.display = isGM ? "block" : "none";
+      playerLobbyNotice.style.display = isGM ? "none" : "block";
+      gmGamePanel.style.display = isGM ? "block" : "none";
+    }
+
+    function listenToRoom() {
+      roomRef.on("value", async (snap) => {
+        const data = snap.val();
+        if (!data) return;
+        const prevData = latestRoomData;
+        latestRoomData = data;
+
+        const playersObj = data.players || {};
+        const playerList = Object.entries(playersObj)
+          .map(([id, info]) => ({
+            id,
+            name: info.name || "名無し",
+            ready: Boolean(info.ready),
+            guessRatio: typeof info.guessRatio === "number" ? info.guessRatio : DEFAULT_GUESS_RATIO,
+            totalScore: typeof info.totalScore === "number" ? info.totalScore : 0,
+            joinedAt: typeof info.joinedAt === "number" ? info.joinedAt : 0
+          }))
+          .sort((a, b) => a.joinedAt - b.joinedAt);
+
+        let gmId = data.gmId;
+        if (playerList.length > 0 && !playerList.some((p) => p.id === gmId)) {
+          gmId = playerList[0].id;
+          if (gmId === playerId) {
+            await roomRef.child("gmId").set(playerId);
+          }
+        }
+        const becameGm = !isGM && (gmId === playerId);
+        currentGmId = gmId;
+        isGM = (currentGmId === playerId);
+        updateRoleBadges();
+
+        if (becameGm) {
+          loadStorageImagesList(selectedImageIndex);
+        }
+
+        const nextPhase = data.phase || "waiting_room";
+        const prevSeq = prevData && typeof prevData.roundSeq === "number" ? prevData.roundSeq : null;
+        const nextSeq = typeof data.roundSeq === "number" ? data.roundSeq : 1;
+        const roundChanged = (prevSeq !== null && prevSeq !== nextSeq) || (nextPhase === "guessing" && currentPhase !== "guessing");
+
+        currentPhase = nextPhase;
+
+        if (currentPhase === "waiting_room") {
+          waitingRoomScreen.style.display = "flex";
+          gameScreen.style.display = "none";
+          renderWaitingRoom(playerList);
+          return;
+        }
+
+        waitingRoomScreen.style.display = "none";
+        gameScreen.style.display = "flex";
+
+        const syncedQ = data.activeQuestion || activeQuestion;
+
+        if (roundChanged || !setupStageForQuestion.initialized) {
+          setupStageForQuestion.initialized = true;
+          setupStageForQuestion(syncedQ, currentPhase === "guessing" || currentPhase === "shared" || currentPhase === "revealed");
+        } else {
+          activeQuestion = syncedQ;
+        }
+
+        renderGameState(data, playerList, syncedQ);
+      });
+    }
+
+    function renderWaitingRoom(playerList) {
+      waitingSubtitle.textContent = isGM
+        ? "あなたがGMです。メンバーが揃ったらゲームをスタートしてください。"
+        : "GMがゲームを開始するまでお待ちください。";
+
+      waitingMemberList.innerHTML = "";
+      playerList.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "member-item";
+
+        const left = document.createElement("span");
+        const meSuffix = p.id === playerId ? "（あなた）" : "";
+        left.textContent = `${p.name}${meSuffix}`;
+
+        const badge = document.createElement("span");
+        const isRowGm = p.id === currentGmId;
+        badge.className = "member-tag " + (isRowGm ? "gm" : "player");
+        badge.textContent = isRowGm ? "👑 GM" : "プレイヤー";
+
+        row.appendChild(left);
+        row.appendChild(badge);
+        waitingMemberList.appendChild(row);
+      });
+    }
+
+    function renderGameState(data, playerList, q) {
+      const totalCount = playerList.length;
+      const readyCount = playerList.filter((p) => p.ready).length;
+      const allReady = totalCount > 0 && readyCount === totalCount;
+
+      readyCountText.textContent = `${readyCount}/${totalCount}`;
+      playerChips.innerHTML = "";
+      playerList.forEach((p) => {
+        const chip = document.createElement("div");
+        chip.className = "player-chip" + (p.ready ? " ready" : "");
+        const gmMark = p.id === currentGmId ? "👑" : "";
+        const meMark = p.id === playerId ? "（自分）" : "";
+        const statusMark = p.ready ? " ✔ 決定済み" : " 考え中...";
+        chip.textContent = `${gmMark}${p.name}${meMark}${statusMark}`;
+        playerChips.appendChild(chip);
+      });
+
+      const roundSeq = typeof data.roundSeq === "number" ? data.roundSeq : 1;
+      const roundKey = `${roundSeq}_${q.title}`;
+
+      if (currentPhase === "selecting") {
+        phaseLabel.textContent = "GMが問題を選択中";
+        decideBtn.style.display = "none";
+        guessLine.style.display = "none";
+
+        if (isGM) {
+          gmSetupBox.style.display = "block";
+          gmPublishQuestionBtn.style.display = "block";
+          gmGoNextBtn.style.display = "none";
+          gmPublishQuestionBtn.disabled = false;
+          gmShareGuessesBtn.disabled = true;
+          gmRevealAnswerBtn.disabled = true;
+          gmPickNextBtn.disabled = true;
+          statusBanner.style.display = "none";
+          gmHintText.textContent = "画像・問題名・公開範囲を決めて「② 出題する」を押してください";
+        } else {
+          statusBanner.style.display = "block";
+          statusBanner.className = "status-banner";
+          statusBanner.textContent = "GMが次の問題を選んでいます...";
+        }
+      } else if (currentPhase === "guessing") {
+        phaseLabel.textContent = "予想受付中";
+        guessLine.style.display = "block";
+        decideBtn.style.display = "block";
+
+        if (!isLocked) {
+          decideBtn.disabled = false;
+          decideBtn.textContent = "ここに決定！";
+        } else {
+          decideBtn.disabled = true;
+          decideBtn.textContent = "予想を決定しました";
+          statusBanner.style.display = "block";
+          statusBanner.className = "status-banner";
+          statusBanner.textContent = "決定しました！全員が押し終わるのを待っています...";
+        }
+
+        if (isGM) {
+          if (!isPickingNext) {
+            gmSetupBox.style.display = "none";
+            gmPublishQuestionBtn.style.display = "none";
+            gmGoNextBtn.style.display = "none";
+          }
+          gmShareGuessesBtn.disabled = !allReady;
+          gmRevealAnswerBtn.disabled = true;
+          gmPickNextBtn.disabled = true;
+          gmHintText.textContent = allReady
+            ? "全員決定済み！「③ 全員の予想を共有」を押してください"
+            : `全員の決定待ち（${readyCount}/${totalCount}）`;
+        }
+      } else if (currentPhase === "shared") {
+        phaseLabel.textContent = "全員の予想を共有中";
+        isLocked = true;
+        guessLine.style.display = "block";
+        decideBtn.style.display = "none";
+
+        renderSharedGuessLines(playerList);
+
+        statusBanner.style.display = "block";
+        statusBanner.className = "status-banner shared";
+        statusBanner.textContent = isGM
+          ? "全員の予想を共有しました。「④ 答えを表示」を押すと幕が消えます！"
+          : "全員の予想が共有されました！GMが回答を表示するのを待っています...";
+
+        if (isGM) {
+          gmShareGuessesBtn.disabled = true;
+          gmRevealAnswerBtn.disabled = false;
+          gmPickNextBtn.disabled = true;
+          gmHintText.textContent = "「④ 答えを表示」で答え合わせへ進めます";
+        }
+      } else if (currentPhase === "revealed") {
+        phaseLabel.textContent = "答え合わせ";
+        isLocked = true;
+        guessLine.style.display = "block";
+        decideBtn.style.display = "none";
+        statusBanner.style.display = "none";
+
+        renderSharedGuessLines(playerList);
+
+        let effectiveCorrectRatio = q.correctRatio;
+        if (q.imageUrl) {
+          const measuredRight = measureImageRightRatio();
+          if (typeof measuredRight === "number") {
+            effectiveCorrectRatio = measuredRight;
+          }
+        }
+
+        answerBadge.textContent = "正解の位置";
+        answerLine.style.left = (effectiveCorrectRatio * 100) + "%";
+        answerLine.style.display = "block";
+
+        if (!hasOpenedCurtainForRound) {
+          hasOpenedCurtainForRound = true;
+          requestAnimationFrame(() => {
+            curtain.classList.add("open-right");
+          });
+        }
+
+        renderRoundResultAndRanking({ ...q, correctRatio: effectiveCorrectRatio }, playerList, roundKey);
+
+        if (isGM) {
+          gmShareGuessesBtn.disabled = true;
+          gmRevealAnswerBtn.disabled = true;
+          gmPickNextBtn.disabled = false;
+          if (!isPickingNext) {
+            gmHintText.textContent = "答え合わせ完了！「⑤ 次の問題を選ぶ」を押せます";
+          }
+        }
+      }
+    }
+
+    function renderSharedGuessLines(playerList) {
+      sharedLinesContainer.innerHTML = "";
+      playerList.forEach((p, idx) => {
+        if (p.id === playerId) return;
+        const line = document.createElement("div");
+        line.className = "shared-guess-line";
+        line.style.left = (p.guessRatio * 100) + "%";
+        line.style.display = "block";
+
+        const tag = document.createElement("div");
+        tag.className = "shared-guess-tag";
+        tag.style.top = (28 + (idx % 3) * 28) + "px";
+        tag.textContent = `${p.name} (${(p.guessRatio * 100).toFixed(1)}%)`;
+
+        line.appendChild(tag);
+        sharedLinesContainer.appendChild(line);
+      });
+    }
+
+    async function renderRoundResultAndRanking(q, playerList, roundKey) {
+      const ranked = playerList
+        .map((p) => {
+          const diffRatio = Math.abs(q.correctRatio - p.guessRatio);
+          const diffPct = (diffRatio * 100).toFixed(1);
+          const roundPoints = calculateScore(q.correctRatio, p.guessRatio);
+          return {
+            ...p,
+            diffRatio,
+            diffPct,
+            roundPoints
+          };
+        })
+        .sort((a, b) => b.roundPoints - a.roundPoints);
+
+      const meInfo = ranked.find((p) => p.id === playerId) || {
+        diffRatio: Math.abs(q.correctRatio - guessRatio),
+        diffPct: (Math.abs(q.correctRatio - guessRatio) * 100).toFixed(1),
+        roundPoints: calculateScore(q.correctRatio, guessRatio),
+        totalScore: totalScore
+      };
+
+      if (lastAwardedRoundKey !== roundKey) {
+        lastAwardedRoundKey = roundKey;
+        totalScore += meInfo.roundPoints;
+        totalScoreEl.textContent = totalScore;
+        if (roomRef) {
+          await roomRef.child(`players/${playerId}/totalScore`).set(totalScore);
+        }
+      }
+
+      const displayTotalScore = Math.max(totalScore, meInfo.totalScore);
+
+      let rankMsg = "";
+      if (meInfo.diffRatio <= 0.005) {
+        rankMsg = "🎯 奇跡のピタリ賞！！";
+      } else if (meInfo.roundPoints >= 900) {
+        rankMsg = "✨ ニアピン！超ハイスコア！";
+      } else if (meInfo.roundPoints >= 700) {
+        rankMsg = "👍 かなり近い！ナイス予想！";
+      } else if (meInfo.roundPoints > 0) {
+        rankMsg = "👌 もう少し！";
+      } else {
+        rankMsg = "💦 大きく離れてしまった…（0 pt）";
+      }
+
+      const rankingHtml = ranked
+        .map((item, idx) => {
+          const medal = idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : `${idx + 1}.`;
+          const isMeClass = item.id === playerId ? " me" : "";
+          const shownTotal = item.id === playerId ? displayTotalScore : item.totalScore;
+          return `
+            <div class="ranking-row${isMeClass}">
+              <div>
+                <strong>${medal} ${item.name}</strong>
+                <span style="font-size: 0.78rem; color: #666;">（予想 ${(item.guessRatio * 100).toFixed(1)}% / 誤差 ${item.diffPct}%）</span>
+              </div>
+              <div style="text-align: right;">
+                <strong style="color: #e17055;">+${item.roundPoints} pt</strong>
+                <div style="font-size: 0.75rem; color: #555;">累計 ${shownTotal} pt</div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      resultBox.style.display = "block";
+      resultBox.innerHTML = `
+        <div>${rankMsg}</div>
+        <div class="point-highlight">+${meInfo.roundPoints} pt 獲得！</div>
+        <div style="font-size: 0.84rem; color: #555;">
+          正解の位置：${(q.correctRatio * 100).toFixed(1)}% ／ あなたの予想：${(guessRatio * 100).toFixed(1)}%（誤差 ${meInfo.diffPct}%）
+        </div>
+        <div class="ranking-list">
+          <div class="ranking-title">🏆 今回のポイントランキング</div>
+          ${rankingHtml}
+        </div>
+      `;
+    }
+  </script>
+</body>
+
+</html>
