@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>長さ予想ゲーム（GM出題・Storage画像選択・縦横比維持）</title>
+  <title>長さ予想ゲーム（GM出題・Storage画像選択・縦横比維持・修正版）</title>
   <style>
     * {
       box-sizing: border-box;
@@ -26,7 +26,8 @@
 
     .app-container {
       width: 100%;
-      max-width: 1200px;
+      max-width: 900px;
+      /* 全体の最大幅 */
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -177,6 +178,7 @@
     #waitingRoomScreen {
       display: none;
       width: 100%;
+      max-width: 640px;
       flex-direction: column;
       align-items: center;
     }
@@ -187,6 +189,7 @@
       align-items: center;
       margin-bottom: 12px;
       gap: 8px;
+      width: 100%;
     }
 
     .badge-row {
@@ -228,6 +231,7 @@
       flex-direction: column;
       gap: 8px;
       margin: 14px 0 18px;
+      width: 100%;
     }
 
     .member-item {
@@ -280,7 +284,8 @@
 
     .header-bar {
       width: 100%;
-      max-width: 1200px;
+      max-width: 840px;
+      /* ゲームコンテンツの基準幅 */
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -305,7 +310,7 @@
 
     .players-status-bar {
       width: 100%;
-      max-width: 1200px;
+      max-width: 840px;
       background: #fff;
       border-radius: 10px;
       padding: 10px 14px;
@@ -343,15 +348,15 @@
       border: 1px solid #63e6be;
     }
 
-    /* 問題の表示部分（縦 228px） */
+    /* 問題の表示部分（縦 228px, 横幅を全体の約70%に縮小） */
     .question-box {
       background: #fff;
       height: 228px;
-      padding: 36px 32px;
+      padding: 28px 24px;
       border-radius: 14px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
       width: 100%;
-      max-width: 1200px;
+      max-width: 840px;
       text-align: center;
       margin-bottom: 14px;
       display: flex;
@@ -361,20 +366,21 @@
     }
 
     .question-title {
-      font-size: 1.5rem;
+      font-size: 1.35rem;
       font-weight: bold;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+      line-height: 1.3;
     }
 
     .question-hint {
-      font-size: 1.05rem;
+      font-size: 0.95rem;
       color: #666;
     }
 
-    /* ゲームステージ（横2倍・高さ3倍拡張） */
+    /* ゲームステージ（横幅をあわせて縮小） */
     .stage-wrapper {
       width: 100%;
-      max-width: 1200px;
+      max-width: 840px;
       background: #fff;
       border: 2px solid #ccc;
       border-radius: 12px;
@@ -383,6 +389,7 @@
       overflow: hidden;
       touch-action: none;
       cursor: ew-resize;
+      margin: 0 auto;
     }
 
     .target-area {
@@ -393,7 +400,7 @@
       align-items: center;
     }
 
-    /* 問題表示枠（.question-box）と同じ縦サイズ（228px）に統一 */
+    /* 問題表示枠と同じ縦サイズ（228px）に統一 */
     .target-object {
       height: 228px;
       border-radius: 0 14px 14px 0;
@@ -470,7 +477,7 @@
       transform: translateX(100%);
     }
 
-    /* 3層目：自分の予想縦線（初期位置は左20%） */
+    /* 3層目：自分の予想縦線 */
     .guess-line {
       position: absolute;
       top: 0;
@@ -527,7 +534,7 @@
 
     .status-banner {
       width: 100%;
-      max-width: 1200px;
+      max-width: 840px;
       margin-top: 12px;
       background: #fff8e1;
       border: 1px solid #ffe082;
@@ -626,6 +633,7 @@
 
     .result-box {
       width: 100%;
+      max-width: 640px;
       padding: 16px;
       border-radius: 12px;
       text-align: center;
@@ -744,12 +752,13 @@
         <div class="player-chips" id="playerChips"></div>
       </div>
 
+      <!-- 問題表示部分（横幅を縮小） -->
       <div class="question-box" id="questionBox">
         <div class="question-title" id="qTitle">お題準備中...</div>
         <div class="question-hint" id="qHint">GMが問題を設定しています...</div>
       </div>
 
-      <!-- メインステージ -->
+      <!-- メインステージ（横幅をあわせて縮小） -->
       <div class="stage-wrapper" id="stage">
         <div class="target-area">
           <div class="target-object" id="targetObj">
@@ -845,7 +854,6 @@
 
   <script>
     // ★ ここにFirebaseコンソールからコピーした設定コードを貼り付けてください
-    // ※ databaseURL と storageBucket が含まれていることを必ず確認してください
     const firebaseConfig = {
       apiKey: "AIzaSyBa5aZWEzXSavVP8R4YeQC2P5skwkjQro4",
       authDomain: "tank-length-chicken-race.firebaseapp.com",
@@ -857,10 +865,8 @@
       measurementId: "G-HFETV9JL38"
     };
 
-    // ★ Firebase Storage 側で自分が画像を配置するフォルダ名（ルート直下なら ""）
-    const STORAGE_QUESTIONS_FOLDER = "questions";
 
-    // ★ 予想縦線の初期位置（左から20%で固定）
+    const STORAGE_QUESTIONS_FOLDER = "questions";
     const DEFAULT_GUESS_RATIO = 0.20;
 
     firebase.initializeApp(firebaseConfig);
@@ -917,6 +923,7 @@
     let isDragging = false;
     let hasOpenedCurtainForRound = false;
     let latestRoomData = null;
+    let localSelectingQuestion = null; // 再読込時にFirebaseのデータで上書きされないよう保持するプレビューデータ
 
     const entryScreen = document.getElementById("entryScreen");
     const waitingRoomScreen = document.getElementById("waitingRoomScreen");
@@ -984,13 +991,9 @@
       return currentPhase === "selecting" || isPickingNext;
     }
 
-    function getQuestionBoxHeightPx() {
-      const rect = questionBox.getBoundingClientRect();
-      return rect.height > 0 ? Math.round(rect.height) : 228;
-    }
-
     function syncTargetHeightWithQuestionBox() {
-      const boxHeight = getQuestionBoxHeightPx();
+      const rect = questionBox.getBoundingClientRect();
+      const boxHeight = rect.height > 0 ? Math.round(rect.height) : 228;
       targetObj.style.height = boxHeight + "px";
       targetImg.style.height = boxHeight + "px";
       targetImg.style.width = "auto";
@@ -1071,11 +1074,14 @@
           const safeIdx = Math.max(0, Math.min(storageImageItems.length - 1, selectIndex));
           selectedImageIndex = safeIdx;
           rebuildStorageImageSelect(safeIdx);
-          applySelectedImageItemToForm(storageImageItems[safeIdx], false);
-          setStorageStatus(`Storage (${STORAGE_QUESTIONS_FOLDER || "root"}) から ${loaded.length} 件の画像を取得しました。`);
+
+          const selectedItem = storageImageItems[safeIdx];
+          applySelectedImageItemToForm(selectedItem, false);
+          setStorageStatus(`Storage から ${loaded.length} 件の画像を取得しました。`);
 
           if (isGM && isNextSelectionActive()) {
             const draftQ = buildQuestionFromForm();
+            localSelectingQuestion = draftQ;
             setupStageForQuestion(draftQ, false);
           }
           return;
@@ -1083,16 +1089,17 @@
 
         rebuildStorageImageSelect(0);
         applySelectedImageItemToForm(storageImageItems[0], false);
-        setStorageStatus("Storageフォルダに画像が見つかりませんでした。パス指定も利用できます。");
+        setStorageStatus("Storageフォルダに画像が見つかりませんでした。");
         if (isGM && isNextSelectionActive()) {
           const draftQ = buildQuestionFromForm();
+          localSelectingQuestion = draftQ;
           setupStageForQuestion(draftQ, false);
         }
       } catch (err) {
         console.warn("Storage listAll error:", err);
         rebuildStorageImageSelect(0);
         applySelectedImageItemToForm(storageImageItems[0], false);
-        setStorageStatus("一覧取得できない場合は、下の「Storageファイルパス」から直接指定できます。", true);
+        setStorageStatus("一覧取得に失敗しました。", true);
       }
     }
 
@@ -1135,11 +1142,12 @@
 
         if (isGM && isNextSelectionActive()) {
           const draftQ = buildQuestionFromForm();
+          localSelectingQuestion = draftQ;
           setupStageForQuestion(draftQ, false);
         }
       } catch (err) {
         console.error(err);
-        setStorageStatus("指定パスの画像が見つからないか、読み込めませんでした。", true);
+        setStorageStatus("画像が見つかりませんでした。", true);
       }
     });
 
@@ -1155,7 +1163,7 @@
 
       if (item.imageUrl) {
         const measuredRight = measureImageRightRatio();
-        if (typeof measuredRight === "number" && !Number.isFinite(ansPct)) {
+        if (typeof measuredRight === "number" && (!Number.isFinite(ansPct) || ansPct <= 0)) {
           safeCorrectRatio = measuredRight;
         }
       }
@@ -1190,14 +1198,15 @@
           syncTargetHeightWithQuestionBox();
           requestAnimationFrame(() => {
             const rightRatio = measureImageRightRatio();
-            if (typeof rightRatio === "number") {
-              q.correctRatio = rightRatio;
-              if (isGM) {
+            if (typeof rightRatio === "number" && q.imageUrl === targetImg.src) {
+              // フォームの表示値が未設定（0）なら計測値を反映
+              const currentAnsPct = parseFloat(gmAnswerPctInput.value);
+              if (isGM && (!Number.isFinite(currentAnsPct) || currentAnsPct <= 0)) {
                 gmAnswerPctInput.value = (rightRatio * 100).toFixed(1);
               }
-            }
-            if (typeof onImageReady === "function") {
-              onImageReady(q);
+              if (typeof onImageReady === "function") {
+                onImageReady({ ...q, correctRatio: rightRatio });
+              }
             }
           });
         };
@@ -1241,7 +1250,6 @@
     }
 
     function setupStageForQuestion(q, showGuessLineForPlayer) {
-      activeQuestion = { ...q };
       isLocked = false;
       hasOpenedCurtainForRound = false;
       guessRatio = DEFAULT_GUESS_RATIO;
@@ -1250,8 +1258,12 @@
       qHint.textContent = q.hint;
 
       setCurtainExposeRatio(q.exposeRatio || 0.30, false);
-      renderTargetVisual(activeQuestion, (updatedQ) => {
-        activeQuestion = updatedQ;
+      renderTargetVisual(q, (updatedQ) => {
+        if (isGM && isNextSelectionActive()) {
+          localSelectingQuestion = updatedQ;
+        } else {
+          activeQuestion = updatedQ;
+        }
       });
 
       answerLine.style.display = "none";
@@ -1313,13 +1325,11 @@
 
       if (isGM && isNextSelectionActive()) {
         const previewQ = buildQuestionFromForm();
-        activeQuestion = previewQ;
+        localSelectingQuestion = previewQ;
         qTitle.textContent = previewQ.title;
         qHint.textContent = `プレビュー：左から ${clamped.toFixed(1)}% まで公開中`;
         setCurtainExposeRatio(clamped / 100, false);
-        renderTargetVisual(previewQ, (updatedQ) => {
-          activeQuestion = updatedQ;
-        });
+        renderTargetVisual(previewQ);
       }
     }
 
@@ -1328,7 +1338,9 @@
     gmAnswerPctInput.addEventListener("input", () => syncExposeInputs(false));
     gmQuestionNameInput.addEventListener("input", () => {
       if (isGM && isNextSelectionActive()) {
-        qTitle.textContent = gmQuestionNameInput.value.trim() || "問題";
+        const typed = gmQuestionNameInput.value.trim();
+        qTitle.textContent = typed || "問題";
+        if (localSelectingQuestion) localSelectingQuestion.title = typed || "問題";
       }
     });
 
@@ -1339,6 +1351,7 @@
       applySelectedImageItemToForm(item, false);
       if (isGM && isNextSelectionActive()) {
         const draftQ = buildQuestionFromForm();
+        localSelectingQuestion = draftQ;
         setupStageForQuestion(draftQ, false);
       }
     });
@@ -1352,7 +1365,7 @@
         return;
       }
       if (!roomVal) {
-        alert("合言葉（ルームID）を入力してください。");
+        alert("合言葉を入力してください。");
         return;
       }
 
@@ -1431,6 +1444,7 @@
       roomRef = null;
       isGM = false;
       currentGmId = null;
+      localSelectingQuestion = null;
       waitingRoomScreen.style.display = "none";
       gameScreen.style.display = "none";
       entryScreen.style.display = "block";
@@ -1445,6 +1459,7 @@
       selectedImageIndex = 0;
       rebuildStorageImageSelect(0);
       applySelectedImageItemToForm(storageImageItems[0], false);
+      localSelectingQuestion = null;
 
       const playersSnap = await roomRef.child("players").once("value");
       const playersObj = playersSnap.val() || {};
@@ -1481,6 +1496,7 @@
         updates[`players/${pid}/guessRatio`] = DEFAULT_GUESS_RATIO;
       });
 
+      localSelectingQuestion = null;
       await roomRef.update(updates);
     });
 
@@ -1525,6 +1541,7 @@
       gmHintText.textContent = "次の画像・問題名・公開範囲を選び、「⑥ 次の問題に移る」を押してください";
 
       const draftQ = buildQuestionFromForm();
+      localSelectingQuestion = draftQ;
       setupStageForQuestion(draftQ, false);
 
       if (roomRef) {
@@ -1570,6 +1587,7 @@
 
       gmGoNextBtn.style.display = "none";
       gmPublishQuestionBtn.style.display = "block";
+      localSelectingQuestion = null;
       await roomRef.update(updates);
     });
 
@@ -1642,7 +1660,11 @@
         const syncedQ = data.activeQuestion || activeQuestion;
 
         if (isGM && isNextSelectionActive()) {
-          // 次の問題選択中はローカルで選んだプレビューを維持
+          // 次の問題選択中はローカルで選んだプレビューを維持（Firebaseのデータでは上書きしない）
+          if (localSelectingQuestion) {
+            qTitle.textContent = localSelectingQuestion.title;
+            qHint.textContent = `プレビュー：左から ${(localSelectingQuestion.exposeRatio * 100).toFixed(1)}% まで公開中`;
+          }
         } else if (roundChanged || !setupStageForQuestion.initialized) {
           setupStageForQuestion.initialized = true;
           setupStageForQuestion(syncedQ, currentPhase === "guessing" || currentPhase === "shared" || currentPhase === "revealed");
