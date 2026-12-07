@@ -4,7 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>長さ予想ゲーム（GM出題・Storage画像選択・縦横比維持・修正版）</title>
+  <title>砲身の長さ予想ゲーム（GM出題・Storage画像選択・縦横比維持・修正版）</title>
   <style>
     * {
       box-sizing: border-box;
@@ -688,7 +688,7 @@
   <div class="app-container">
     <!-- 1. 入室画面 -->
     <div id="entryScreen" class="card">
-      <h2 class="screen-title">長さ予想ゲーム（GM出題・マルチプレイ）</h2>
+      <h2 class="screen-title">砲身の長さ予想ゲーム（GM出題・マルチプレイ）</h2>
       <p class="screen-sub">合言葉と名前を入力して待機室へ進みましょう。最初に建てた人がGMになります。</p>
 
       <div class="form-group">
@@ -735,7 +735,7 @@
     <!-- 3. ゲーム画面 -->
     <div id="gameScreen">
       <div class="header-bar">
-        <h1>長さ予想ゲーム</h1>
+        <h1>砲身の長さ予想ゲーム</h1>
         <div class="badge-row">
           <span class="room-badge" id="gameRoomBadge">合言葉: -</span>
           <span class="role-badge player" id="gameRoleBadge">プレイヤー</span>
@@ -909,7 +909,7 @@
 
     let activeQuestion = {
       title: FALLBACK_IMAGE_ITEMS[0].defaultTitle,
-      hint: "見えている部分から位置を予想しよう！",
+      hint: "見えている部分から砲身の先端位置を予想しよう！",
       imageUrl: "",
       color: FALLBACK_IMAGE_ITEMS[0].color,
       exposeRatio: 0.30,
@@ -1173,7 +1173,7 @@
 
       return {
         title: finalTitle,
-        hint: "見えている部分から正解の位置を予想しよう！",
+        hint: "見えている部分から砲身の先端位置を予想しよう！",
         label: item.name || "",
         color: item.color || "#2d3436",
         imageUrl: item.imageUrl || "",
