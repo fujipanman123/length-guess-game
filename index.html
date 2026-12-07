@@ -343,10 +343,10 @@
       border: 1px solid #63e6be;
     }
 
-    /* 問題の表示部分（横2倍・縦3倍拡張） */
+    /* 問題の表示部分（縦 228px） */
     .question-box {
       background: #fff;
-      min-height: 228px;
+      height: 228px;
       padding: 36px 32px;
       border-radius: 14px;
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
@@ -393,9 +393,9 @@
       align-items: center;
     }
 
-    /* 縦横比を維持して表示する対象要素 */
+    /* 問題表示枠（.question-box）と同じ縦サイズ（228px）に統一 */
     .target-object {
-      height: 220px;
+      height: 228px;
       border-radius: 0 14px 14px 0;
       display: flex;
       align-items: center;
@@ -410,7 +410,7 @@
     }
 
     .target-image {
-      height: 100%;
+      height: 228px;
       width: auto;
       max-width: none;
       display: block;
@@ -744,7 +744,7 @@
         <div class="player-chips" id="playerChips"></div>
       </div>
 
-      <div class="question-box">
+      <div class="question-box" id="questionBox">
         <div class="question-title" id="qTitle">お題準備中...</div>
         <div class="question-hint" id="qHint">GMが問題を設定しています...</div>
       </div>
@@ -944,6 +944,7 @@
     const phaseLabel = document.getElementById("phaseLabel");
     const playerChips = document.getElementById("playerChips");
 
+    const questionBox = document.getElementById("questionBox");
     const qTitle = document.getElementById("qTitle");
     const qHint = document.getElementById("qHint");
     const stage = document.getElementById("stage");
@@ -979,6 +980,18 @@
     const gmPickNextBtn = document.getElementById("gmPickNextBtn");
     const gmGoNextBtn = document.getElementById("gmGoNextBtn");
     const resultBox = document.getElementById("resultBox");
+
+    function getQuestionBoxHeightPx() {
+      const rect = questionBox.getBoundingClientRect();
+      return rect.height > 0 ? Math.round(rect.height) : 228;
+    }
+
+    function syncTargetHeightWithQuestionBox() {
+      const boxHeight = getQuestionBoxHeightPx();
+      targetObj.style.height = boxHeight + "px";
+      targetImg.style.height = boxHeight + "px";
+      targetImg.style.width = "auto";
+    }
 
     function setStorageStatus(message, isError = false) {
       gmStorageStatus.textContent = message;
@@ -1153,6 +1166,8 @@
 
     function renderTargetVisual(q, onImageReady) {
       answerBadge.textContent = "正解の位置";
+      syncTargetHeightWithQuestionBox();
+
       if (q.imageUrl) {
         targetObj.style.width = "auto";
         targetObj.style.background = "transparent";
@@ -1162,6 +1177,7 @@
         targetImg.style.display = "block";
 
         const handleLoaded = () => {
+          syncTargetHeightWithQuestionBox();
           requestAnimationFrame(() => {
             const rightRatio = measureImageRightRatio();
             if (typeof rightRatio === "number") {
@@ -1266,6 +1282,16 @@
 
     stage.addEventListener("pointerup", () => {
       isDragging = false;
+    });
+
+    window.addEventListener("resize", () => {
+      syncTargetHeightWithQuestionBox();
+      if (activeQuestion && activeQuestion.imageUrl && currentPhase === "revealed") {
+        const measuredRight = measureImageRightRatio();
+        if (typeof measuredRight === "number") {
+          answerLine.style.left = (measuredRight * 100) + "%";
+        }
+      }
     });
 
     function syncExposeInputs(fromRange) {
@@ -1591,6 +1617,7 @@
 
         waitingRoomScreen.style.display = "none";
         gameScreen.style.display = "flex";
+        syncTargetHeightWithQuestionBox();
 
         const syncedQ = data.activeQuestion || activeQuestion;
 
